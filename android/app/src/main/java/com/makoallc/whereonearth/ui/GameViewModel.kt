@@ -41,6 +41,7 @@ class GameViewModel : ViewModel() {
 
     companion object {
         const val ROUNDS_PER_GAME = 5
+        private const val TAG = "Game"
     }
 
     private var engine: GameEngine? = null
@@ -109,10 +110,6 @@ class GameViewModel : ViewModel() {
         AppLogger.i(TAG, "quit to home")
         engine = null
         _state.value = GameUiState.Home
-    }
-
-    private companion object {
-        const val TAG = "Game"
     }
 
     /** The location the current round's panorama must show. */
