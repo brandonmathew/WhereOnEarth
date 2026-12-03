@@ -26,8 +26,40 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Every CI build is signed with the one project keystore, so the APKs
+      # Brandon installs always share the release signature (in-place
+      # updates work, and the Maps API key's SHA-1 restriction matches).
+      - name: Restore signing keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/whereonearth-release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/whereonearth-release.jks" >> "$GITHUB_ENV"
+          fi
+
       - name: Build debug APK
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :app:assembleDebug --stacktrace
 
       - name: Run unit tests
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      # The debug APK is kept as a run artifact so it can be installed on a
+      # phone straight from the Actions run (test builds are signed with
+      # the project key, so they update in place like releases).
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WhereOnEarth-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

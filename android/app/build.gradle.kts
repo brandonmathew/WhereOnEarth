@@ -19,9 +19,28 @@ val mapsApiKey: String =
         ?: System.getenv("MAPS_API_KEY")
         ?: ""
 
+// Project signing key: CI (and release builds) provide the keystore via
+// environment variables — see .github/workflows/android.yml and the repo
+// secrets. Every build Brandon installs must carry this one signature:
+// Android only allows in-place updates between same-signed APKs, and the
+// Maps API key is restricted to this certificate's SHA-1. Local builds
+// without these variables fall back to the standard Android debug key.
+val keystorePath: String? = System.getenv("KEYSTORE_FILE")
+
 android {
     namespace = "com.makoallc.whereonearth"
     compileSdk = 35
+
+    signingConfigs {
+        if (keystorePath != null) {
+            create("projectKey") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.makoallc.whereonearth"
@@ -37,11 +56,19 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Signed with the project key when CI provides it, so test
+            // builds are installable and updatable exactly like releases and
+            // the Maps key restriction applies. Without it, debug key.
+            if (keystorePath != null) {
+                signingConfig = signingConfigs.getByName("projectKey")
+            }
+        }
         release {
-            // Signing is configured at release time from the project
-            // keystore (kept out of git). Debug builds use the standard
-            // debug key so CI and contributors can always build.
             isMinifyEnabled = false
+            if (keystorePath != null) {
+                signingConfig = signingConfigs.getByName("projectKey")
+            }
         }
     }
     buildFeatures {
