@@ -1,0 +1,117 @@
+package com.makoallc.whereonearth.ui
+
+import android.os.Bundle
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.android.gms.maps.MapView
+import com.google.android.gms.maps.StreetViewPanoramaView
+import com.google.android.gms.maps.model.LatLng
+
+/**
+ * Bridges a legacy Google Maps view's lifecycle into Compose: forwards
+ * create/resume/pause/destroy/low-memory from the composition's lifecycle
+ * owner, which the maps views require to render and to release the
+ * panorama/map resources when the screen goes away.
+ */
+@Composable
+private fun rememberMapsLifecycle(view: android.view.View, onCreateView: (Bundle?) -> Unit) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, view) {
+        onCreateView(null)
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> when (view) {
+                    is MapView -> view.onResume()
+                    is StreetViewPanoramaView -> view.onResume()
+                }
+                Lifecycle.Event.ON_PAUSE -> when (view) {
+                    is MapView -> view.onPause()
+                    is StreetViewPanoramaView -> view.onPause()
+                }
+                Lifecycle.Event.ON_DESTROY -> when (view) {
+                    is MapView -> view.onDestroy()
+                    is StreetViewPanoramaView -> view.onDestroy()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            when (view) {
+                is MapView -> view.onDestroy()
+                is StreetViewPanoramaView -> view.onDestroy()
+            }
+        }
+    }
+}
+
+/**
+ * A full Street View panorama at [target], snapped to the nearest official
+ * panorama within [SNAP_RADIUS_METERS]. Full movement (walk, pan, zoom) —
+ * rule-set restrictions are issue #2 and apply on top of this.
+ *
+ * A new [target] repositions the existing panorama instead of recreating
+ * the view, so round changes are instant.
+ */
+@Composable
+fun PanoramaView(
+    target: LatLng,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val view = remember { StreetViewPanoramaView(context) }
+    rememberMapsLifecycle(view) { view.onCreate(it) }
+
+    // Only reposition when the target actually changes. AndroidView's
+    // update block runs on every recomposition (e.g. when the player drops
+    // a pin), and re-snapping then would yank the panorama back to the
+    // round's start and wipe the player's exploration.
+    var positionedFor by remember { mutableStateOf<LatLng?>(null) }
+    AndroidView(
+        factory = { view },
+        modifier = modifier,
+        update = { panoramaView ->
+            if (positionedFor != target) {
+                positionedFor = target
+                panoramaView.getStreetViewPanoramaAsync { panorama ->
+                    panorama.setPosition(target, SNAP_RADIUS_METERS)
+                    panorama.isStreetNamesEnabled = true
+                }
+            }
+        },
+    )
+}
+
+/** Metres within which a pool coordinate may snap to a real panorama. */
+private const val SNAP_RADIUS_METERS = 150
+
+/**
+ * A Google Map hosted in Compose, configured once via [onMapReady] (the
+ * caller keeps the GoogleMap reference to place pins and markers).
+ */
+@Composable
+fun GoogleMapView(
+    modifier: Modifier = Modifier,
+    onMapReady: (com.google.android.gms.maps.GoogleMap) -> Unit,
+) {
+    val context = LocalContext.current
+    val view = remember { MapView(context) }
+    rememberMapsLifecycle(view) { view.onCreate(it) }
+
+    AndroidView(
+        factory = { view },
+        modifier = modifier,
+        update = { mapView -> mapView.getMapAsync(onMapReady) },
+    )
+}
