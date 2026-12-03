@@ -44,6 +44,13 @@ class GameViewModel : ViewModel() {
         private const val TAG = "Game"
     }
 
+    init {
+        // DIAG (issue #12): viewModel() creation happens inside composition;
+        // this line separates "composition never ran" from "ViewModel
+        // creation blocked".
+        AppLogger.i(TAG, "GameViewModel created")
+    }
+
     private var engine: GameEngine? = null
 
     private val _state = MutableStateFlow<GameUiState>(GameUiState.Home)

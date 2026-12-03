@@ -46,16 +46,53 @@ class MainActivity : ComponentActivity() {
             return
         }
 
+        // DIAG (issue #12): heartbeat proves whether the main thread stays
+        // responsive after onCreate. If this line is missing from the log,
+        // the main thread is blocked before the delay elapses.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            com.makoallc.whereonearth.log.AppLogger.i("Diag", "heartbeat: main thread alive 3s after onCreate")
+        }, 3_000)
+
+        com.makoallc.whereonearth.log.AppLogger.i("Diag", "calling setContent")
         setContent {
+            com.makoallc.whereonearth.log.AppLogger.i("Diag", "content lambda invoked")
             MaterialTheme {
                 WhereOnEarthApp()
             }
         }
+        com.makoallc.whereonearth.log.AppLogger.i("Diag", "setContent returned")
+    }
+
+    override fun onStart() {
+        super.onStart()
+        com.makoallc.whereonearth.log.AppLogger.i("Diag", "MainActivity onStart")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        com.makoallc.whereonearth.log.AppLogger.i("Diag", "MainActivity onResume")
+    }
+
+    override fun onPause() {
+        com.makoallc.whereonearth.log.AppLogger.i("Diag", "MainActivity onPause")
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        com.makoallc.whereonearth.log.AppLogger.i("Diag", "window focus changed: $hasFocus")
     }
 }
 
 @Composable
 private fun WhereOnEarthApp(gameViewModel: GameViewModel = viewModel()) {
+    // DIAG (issue #12): body of the root composable — runs during
+    // composition itself, unlike the LaunchedEffect below. Logged once.
+    val diagLogged = androidx.compose.runtime.remember { booleanArrayOf(false) }
+    if (!diagLogged[0]) {
+        diagLogged[0] = true
+        com.makoallc.whereonearth.log.AppLogger.i("Diag", "WhereOnEarthApp body composing (first time)")
+    }
     val state by gameViewModel.state.collectAsState()
     androidx.compose.runtime.LaunchedEffect(state) {
         com.makoallc.whereonearth.log.AppLogger.i("Main", "ui state: ${state.javaClass.simpleName}")
@@ -96,6 +133,12 @@ private fun WhereOnEarthApp(gameViewModel: GameViewModel = viewModel()) {
 
 @Composable
 private fun HomeScreen(onPlay: () -> Unit) {
+    // DIAG (issue #12): proves the home screen itself composed.
+    val diagLogged = androidx.compose.runtime.remember { booleanArrayOf(false) }
+    if (!diagLogged[0]) {
+        diagLogged[0] = true
+        com.makoallc.whereonearth.log.AppLogger.i("Diag", "HomeScreen body composing (first time)")
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
