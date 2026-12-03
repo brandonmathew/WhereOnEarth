@@ -49,8 +49,8 @@ android {
         // versionCode must increase with every release: the in-app updater
         // compares it against the latest GitHub release to decide whether
         // an update exists. Never reuse or decrease it.
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
 
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
