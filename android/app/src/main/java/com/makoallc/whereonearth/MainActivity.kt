@@ -1,6 +1,5 @@
 package com.makoallc.whereonearth
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,20 +7,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.android.gms.maps.model.LatLng
 import com.makoallc.whereonearth.crash.CrashHandler
+import com.makoallc.whereonearth.ui.GameScreen
+import com.makoallc.whereonearth.ui.GameUiState
+import com.makoallc.whereonearth.ui.GameViewModel
+import com.makoallc.whereonearth.ui.RoundResultScreen
+import com.makoallc.whereonearth.ui.SummaryScreen
 
 /**
  * Launcher activity.
  *
  * First job on every start: if the previous run crashed, hand over to the
  * crash screen before anything else is shown. Otherwise this hosts the
- * game UI (currently a placeholder home screen; the playable game lands in
- * the stage-1 issues).
+ * game flow (home -> playing -> round result -> summary), driven by
+ * [GameViewModel]'s single UI state.
  */
 class MainActivity : ComponentActivity() {
 
@@ -36,14 +45,51 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                HomeScreen()
+                WhereOnEarthApp()
             }
         }
     }
 }
 
 @Composable
-private fun HomeScreen() {
+private fun WhereOnEarthApp(gameViewModel: GameViewModel = viewModel()) {
+    val state by gameViewModel.state.collectAsState()
+
+    when (val current = state) {
+        GameUiState.Home -> HomeScreen(onPlay = gameViewModel::startGame)
+
+        is GameUiState.Playing -> {
+            val target = gameViewModel.currentTarget()
+            if (target == null) {
+                // Defensive: a Playing state without a live game should
+                // never happen; fall back home instead of crashing.
+                HomeScreen(onPlay = gameViewModel::startGame)
+            } else {
+                GameScreen(
+                    state = current,
+                    target = LatLng(target.first, target.second),
+                    onPlacePin = gameViewModel::placePin,
+                    onSubmitGuess = gameViewModel::submitGuess,
+                    onQuit = gameViewModel::quitToHome,
+                )
+            }
+        }
+
+        is GameUiState.RoundResultShown -> RoundResultScreen(
+            state = current,
+            onNext = gameViewModel::next,
+        )
+
+        is GameUiState.Finished -> SummaryScreen(
+            state = current,
+            onPlayAgain = gameViewModel::startGame,
+            onHome = gameViewModel::quitToHome,
+        )
+    }
+}
+
+@Composable
+private fun HomeScreen(onPlay: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -51,6 +97,7 @@ private fun HomeScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("WhereOnEarth", style = MaterialTheme.typography.headlineLarge)
-        Text("The game is under construction — the playable core comes first.")
+        Text("Five rounds. Five places somewhere on Earth. How close can you get?")
+        Button(onClick = onPlay) { Text("Play") }
     }
 }
