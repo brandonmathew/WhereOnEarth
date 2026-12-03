@@ -57,8 +57,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             com.makoallc.whereonearth.log.AppLogger.i("Diag", "content lambda invoked")
             MaterialTheme {
-                WhereOnEarthApp()
+                // DIAG bisection (issue #12): separate "MaterialTheme never
+                // called its content" from "viewModel() never returned".
+                com.makoallc.whereonearth.log.AppLogger.i("Diag", "inside MaterialTheme content")
+                com.makoallc.whereonearth.log.AppLogger.i("Diag", "calling viewModel()")
+                val vm = viewModel<GameViewModel>()
+                com.makoallc.whereonearth.log.AppLogger.i("Diag", "viewModel() returned")
+                WhereOnEarthApp(vm)
             }
+            com.makoallc.whereonearth.log.AppLogger.i("Diag", "content lambda finished")
         }
         com.makoallc.whereonearth.log.AppLogger.i("Diag", "setContent returned")
     }
@@ -85,9 +92,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun WhereOnEarthApp(gameViewModel: GameViewModel = viewModel()) {
-    // DIAG (issue #12): body of the root composable — runs during
-    // composition itself, unlike the LaunchedEffect below. Logged once.
+private fun WhereOnEarthApp(gameViewModel: GameViewModel) {
+    // DIAG (issue #12): first line of the root composable's body, plain —
+    // if this line is absent while "viewModel() returned" is present, the
+    // stall is between the call and the body.
+    com.makoallc.whereonearth.log.AppLogger.i("Diag", "WhereOnEarthApp body entered")
     val diagLogged = androidx.compose.runtime.remember { booleanArrayOf(false) }
     if (!diagLogged[0]) {
         diagLogged[0] = true
@@ -134,6 +143,7 @@ private fun WhereOnEarthApp(gameViewModel: GameViewModel = viewModel()) {
 @Composable
 private fun HomeScreen(onPlay: () -> Unit) {
     // DIAG (issue #12): proves the home screen itself composed.
+    com.makoallc.whereonearth.log.AppLogger.i("Diag", "HomeScreen body entered")
     val diagLogged = androidx.compose.runtime.remember { booleanArrayOf(false) }
     if (!diagLogged[0]) {
         diagLogged[0] = true
