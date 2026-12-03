@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.StreetViewPanoramaView
 import com.google.android.gms.maps.model.LatLng
+import com.makoallc.whereonearth.log.AppLogger
 
 /**
  * Bridges a legacy Google Maps view's lifecycle into Compose: forwards
@@ -70,8 +71,14 @@ fun PanoramaView(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val view = remember { StreetViewPanoramaView(context) }
-    rememberMapsLifecycle(view) { view.onCreate(it) }
+    val view = remember {
+        AppLogger.i(TAG, "panorama view created")
+        StreetViewPanoramaView(context)
+    }
+    rememberMapsLifecycle(view) {
+        AppLogger.i(TAG, "panorama view onCreate forwarded")
+        view.onCreate(it)
+    }
 
     // Only reposition when the target actually changes. AndroidView's
     // update block runs on every recomposition (e.g. when the player drops
@@ -84,9 +91,32 @@ fun PanoramaView(
         update = { panoramaView ->
             if (positionedFor != target) {
                 positionedFor = target
+                AppLogger.i(TAG, "panorama: requesting position $target (radius $SNAP_RADIUS_METERS m)")
                 panoramaView.getStreetViewPanoramaAsync { panorama ->
+                    AppLogger.i(TAG, "panorama: ready callback fired")
+                    panorama.setOnStreetViewPanoramaChangeListener { location ->
+                        if (location != null) {
+                            AppLogger.i(
+                                TAG,
+                                "panorama: loaded pano ${location.panoId} at ${location.position}",
+                            )
+                        } else {
+                            AppLogger.e(TAG, "panorama: change listener reported null location")
+                        }
+                    }
                     panorama.setPosition(target, SNAP_RADIUS_METERS)
                     panorama.isStreetNamesEnabled = true
+                    // Watchdog: if no panorama has loaded 8 s after the
+                    // request, say so in the log — that line is the
+                    // difference between guessing and knowing (issue #10).
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                        if (panorama.location == null) {
+                            AppLogger.e(
+                                TAG,
+                                "panorama: WATCHDOG no panorama loaded 8s after request for $target",
+                            )
+                        }
+                    }, 8_000)
                 }
             }
         },
@@ -95,6 +125,8 @@ fun PanoramaView(
 
 /** Metres within which a pool coordinate may snap to a real panorama. */
 private const val SNAP_RADIUS_METERS = 150
+
+private const val TAG = "Maps"
 
 /**
  * A Google Map hosted in Compose, configured once via [onMapReady] (the
@@ -112,6 +144,11 @@ fun GoogleMapView(
     AndroidView(
         factory = { view },
         modifier = modifier,
-        update = { mapView -> mapView.getMapAsync(onMapReady) },
+        update = { mapView ->
+            mapView.getMapAsync { map ->
+                AppLogger.i(TAG, "map: ready callback fired")
+                onMapReady(map)
+            }
+        },
     )
 }
