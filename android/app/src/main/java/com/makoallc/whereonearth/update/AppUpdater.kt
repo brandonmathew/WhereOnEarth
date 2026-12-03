@@ -68,8 +68,13 @@ class AppUpdater(
         }
 
         /** True when [file]'s SHA-256 equals [expectedHex] (case-insensitive). */
-        fun verifySha256(file: File, expectedHex: String): Boolean =
-            sha256Hex(file).equals(expectedHex.trim(), ignoreCase = true)
+        fun verifySha256(file: File, expectedHex: String): Boolean {
+            val ok = sha256Hex(file).equals(expectedHex.trim(), ignoreCase = true)
+            com.makoallc.whereonearth.log.AppLogger.i(
+                "Updater", "sha256 verify for ${file.name}: ${if (ok) "OK" else "MISMATCH"}",
+            )
+            return ok
+        }
     }
 
     /**
@@ -81,6 +86,7 @@ class AppUpdater(
      * suitable release exists.
      */
     fun fetchLatestRelease(channel: Channel): Release? {
+        com.makoallc.whereonearth.log.AppLogger.i("Updater", "checking latest release (channel=$channel)")
         val request = Request.Builder()
             .url(RELEASES_API)
             .header("Accept", "application/vnd.github+json")
@@ -148,6 +154,9 @@ class AppUpdater(
     ): File {
         val target = File(updatesDir(context), release.apkFileName)
         val existing = if (target.exists()) target.length() else 0L
+        com.makoallc.whereonearth.log.AppLogger.i(
+            "Updater", "downloading ${release.apkFileName} (resuming at $existing bytes)",
+        )
 
         val request = Request.Builder()
             .url(release.apkUrl)

@@ -2,6 +2,7 @@ package com.makoallc.whereonearth.ui
 
 import androidx.lifecycle.ViewModel
 import com.makoallc.whereonearth.game.GameEngine
+import com.makoallc.whereonearth.log.AppLogger
 import com.makoallc.whereonearth.game.Locations
 import com.makoallc.whereonearth.game.RoundResult
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,7 @@ class GameViewModel : ViewModel() {
 
     companion object {
         const val ROUNDS_PER_GAME = 5
+        private const val TAG = "Game"
     }
 
     private var engine: GameEngine? = null
@@ -51,6 +53,10 @@ class GameViewModel : ViewModel() {
     fun startGame() {
         val newEngine = GameEngine(Locations.sample(ROUNDS_PER_GAME))
         engine = newEngine
+        AppLogger.i(
+            TAG,
+            "game started: " + newEngine.rounds.joinToString { "${it.name} (${it.latitude}, ${it.longitude})" },
+        )
         _state.value = GameUiState.Playing(
             roundNumber = 1,
             totalRounds = newEngine.rounds.size,
@@ -62,6 +68,7 @@ class GameViewModel : ViewModel() {
     /** Places (or moves) the player's pin for the current round. */
     fun placePin(latitude: Double, longitude: Double) {
         val current = _state.value as? GameUiState.Playing ?: return
+        AppLogger.i(TAG, "pin placed round ${current.roundNumber}: ($latitude, $longitude)")
         _state.value = current.copy(guess = GuessPin(latitude, longitude))
     }
 
@@ -71,6 +78,10 @@ class GameViewModel : ViewModel() {
         val guess = current.guess ?: return
         val game = engine ?: return
         val result = game.submitGuess(guess.latitude, guess.longitude)
+        AppLogger.i(
+            TAG,
+            "guess submitted round ${result.roundNumber}: distance=${result.distanceKm} km, points=${result.points}",
+        )
         _state.value = GameUiState.RoundResultShown(
             result = result,
             isLastRound = game.isFinished,
@@ -80,6 +91,7 @@ class GameViewModel : ViewModel() {
     /** From the result screen: next round, or the summary on the last one. */
     fun next() {
         val game = engine ?: return
+        AppLogger.i(TAG, "advance from round ${game.currentRoundIndex + 1}, finished=${game.isFinished}")
         if (game.isFinished) {
             _state.value = GameUiState.Finished(game.results, game.totalPoints)
             return
@@ -95,6 +107,7 @@ class GameViewModel : ViewModel() {
 
     /** Abandons any game and returns home. */
     fun quitToHome() {
+        AppLogger.i(TAG, "quit to home")
         engine = null
         _state.value = GameUiState.Home
     }

@@ -47,6 +47,11 @@ object CrashHandler {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
+                // The diagnostic log gets the crash too, so a sent log file
+                // shows the run-up and the crash in one timeline.
+                com.makoallc.whereonearth.log.AppLogger.e(
+                    "CrashHandler", "uncaught exception on thread ${thread.name}", throwable,
+                )
                 writeReport(appContext, thread, throwable)
             } catch (_: Exception) {
                 // The crash handler must never throw; if writing the report

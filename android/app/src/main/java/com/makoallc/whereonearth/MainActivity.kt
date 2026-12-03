@@ -36,8 +36,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.makoallc.whereonearth.log.AppLogger.i("Main", "MainActivity onCreate")
 
-        if (CrashHandler.hasPendingCrash(this)) {
+        val pendingCrash = CrashHandler.hasPendingCrash(this)
+        com.makoallc.whereonearth.log.AppLogger.i("Main", "pending crash from previous run: $pendingCrash")
+        if (pendingCrash) {
             startActivity(CrashHandler.crashActivityIntent(this))
             finish()
             return
@@ -54,6 +57,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun WhereOnEarthApp(gameViewModel: GameViewModel = viewModel()) {
     val state by gameViewModel.state.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(state) {
+        com.makoallc.whereonearth.log.AppLogger.i("Main", "ui state: ${state.javaClass.simpleName}")
+    }
 
     when (val current = state) {
         GameUiState.Home -> HomeScreen(onPlay = gameViewModel::startGame)
@@ -99,5 +105,14 @@ private fun HomeScreen(onPlay: () -> Unit) {
         Text("WhereOnEarth", style = MaterialTheme.typography.headlineLarge)
         Text("Five rounds. Five places somewhere on Earth. How close can you get?")
         Button(onClick = onPlay) { Text("Play") }
+        // The diagnostic log lives in the app's external files dir; showing
+        // the path here means it can always be found and sent (issue #10).
+        val logPath = com.makoallc.whereonearth.log.AppLogger.filePath
+        if (logPath != null) {
+            Text(
+                "Log file: $logPath",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
