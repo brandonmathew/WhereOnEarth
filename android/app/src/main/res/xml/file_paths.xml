@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider paths: the updater downloads APKs into the app's private
+     files/updates directory; only that directory is shared, and only with
+     the system package installer. -->
+<paths>
+    <files-path
+        name="updates"
+        path="updates/" />
+</paths>
