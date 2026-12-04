@@ -3,6 +3,7 @@ package com.makoallc.whereonearth
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -47,7 +48,7 @@ class MainActivity : ComponentActivity() {
         // overlaps the guess button otherwise). The bar is transient —
         // a swipe from the edge brings it back briefly — and screens pad
         // for the system-bar insets so nothing sits under either bar.
-        androidx.activity.enableEdgeToEdge()
+        enableEdgeToEdge()
         hideNavigationBar()
 
         val pendingCrash = CrashHandler.hasPendingCrash(this)
