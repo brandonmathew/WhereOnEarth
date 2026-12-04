@@ -3,10 +3,13 @@ package com.makoallc.whereonearth.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -56,6 +59,7 @@ fun RoundResultScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.systemBars)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -95,7 +99,10 @@ fun RoundResultScreen(
                 .clip(RoundedCornerShape(5.dp)),
         )
         Text("It was: ${result.location.name}, ${result.location.country}")
-        Text("Your guess was ${formatDistance(result.distanceKm)} away")
+        // Wording mirrors GeoGuessr's own result string in the 13.4
+        // binary (general_game_guess_distance): "You guessed %s away
+        // from the correct location".
+        Text("You guessed ${formatDistance(result.distanceKm)} away from the correct location")
         Button(
             onClick = onNext,
             modifier = Modifier
@@ -121,6 +128,7 @@ fun SummaryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.systemBars)
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
