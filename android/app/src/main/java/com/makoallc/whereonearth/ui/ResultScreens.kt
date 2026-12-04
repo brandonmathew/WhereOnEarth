@@ -2,18 +2,25 @@ package com.makoallc.whereonearth.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
@@ -31,8 +38,9 @@ fun formatDistance(distanceKm: Double): String {
 }
 
 /**
- * Round result: a map with the true location (green), the player's pin
- * (red) and the line between them, plus the distance and points earned.
+ * Round result (GeoGuessr-style, issue #16): the result map on top, then
+ * a score panel — big points number with a points bar out of 5,000, the
+ * place name and distance — and a wide accent button to continue.
  */
 @Composable
 fun RoundResultScreen(
@@ -49,7 +57,7 @@ fun RoundResultScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
             "Round ${result.roundNumber} result",
@@ -58,7 +66,8 @@ fun RoundResultScreen(
         GoogleMapView(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(360.dp),
+                .height(320.dp)
+                .clip(RoundedCornerShape(16.dp)),
             onMapReady = { map ->
                 map.clear()
                 map.addMarker(
@@ -74,19 +83,35 @@ fun RoundResultScreen(
                 map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 80))
             },
         )
-        Text("It was: ${result.location.name}, ${result.location.country}")
-        Text("Your guess was ${formatDistance(result.distanceKm)} away")
         Text(
             "${result.points} points",
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.displaySmall,
         )
-        Button(onClick = onNext) {
-            Text(if (state.isLastRound) "See final results" else "Next round")
+        LinearProgressIndicator(
+            progress = { result.points / 5000f },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(RoundedCornerShape(5.dp)),
+        )
+        Text("It was: ${result.location.name}, ${result.location.country}")
+        Text("Your guess was ${formatDistance(result.distanceKm)} away")
+        Button(
+            onClick = onNext,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(28.dp),
+        ) {
+            Text(
+                if (state.isLastRound) "See final results" else "Next round",
+                style = MaterialTheme.typography.titleLarge,
+            )
         }
     }
 }
 
-/** End-of-game summary: total score and every round's outcome. */
+/** End-of-game summary: big total, one card per round, play again / home. */
 @Composable
 fun SummaryScreen(
     state: GameUiState.Finished,
@@ -98,20 +123,62 @@ fun SummaryScreen(
             .fillMaxSize()
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Game over", style = MaterialTheme.typography.headlineMedium)
         Text(
             "${state.totalPoints} points",
-            style = MaterialTheme.typography.displaySmall,
+            style = MaterialTheme.typography.displayMedium,
         )
         for (result in state.results) {
-            Text(
-                "Round ${result.roundNumber}: ${result.location.name} — " +
-                    "${formatDistance(result.distanceKm)}, ${result.points} pts"
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Round ${result.roundNumber}: ${result.location.name}",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            formatDistance(result.distanceKm),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        "${result.points} pts",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
         }
-        Button(onClick = onPlayAgain) { Text("Play again") }
-        Button(onClick = onHome) { Text("Back to home") }
+        Button(
+            onClick = onPlayAgain,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(28.dp),
+        ) {
+            Text("Play again", style = MaterialTheme.typography.titleLarge)
+        }
+        OutlinedButton(
+            onClick = onHome,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(26.dp),
+        ) {
+            Text("Back to home")
+        }
     }
 }
