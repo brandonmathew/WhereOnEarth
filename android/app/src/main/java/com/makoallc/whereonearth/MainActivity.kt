@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +49,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme {
+            com.makoallc.whereonearth.ui.theme.WhereOnEarthTheme {
                 // NOTE (issue #12): viewModel() is called explicitly here,
                 // NOT as a default parameter of WhereOnEarthApp. With the
                 // default-parameter form the app grey-screened on device:
@@ -56,7 +58,12 @@ class MainActivity : ComponentActivity() {
                 // crash. The explicit call is device-verified working; the
                 // internal mechanism was not isolated further. Keep it.
                 val vm = viewModel<GameViewModel>()
-                WhereOnEarthApp(vm)
+                androidx.compose.material3.Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    WhereOnEarthApp(vm)
+                }
             }
         }
     }
@@ -108,18 +115,41 @@ private fun HomeScreen(onPlay: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
     ) {
-        Text("WhereOnEarth", style = MaterialTheme.typography.headlineLarge)
-        Text("Five rounds. Five places somewhere on Earth. How close can you get?")
-        Button(onClick = onPlay) { Text("Play") }
+        Text(
+            "WhereOnEarth",
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(6.dp))
+        Text(
+            "Five rounds. Five places somewhere on Earth.\nHow close can you get?",
+            style = MaterialTheme.typography.bodyLarge,
+            color = com.makoallc.whereonearth.ui.theme.WoeTextDim,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(18.dp))
+        Button(
+            onClick = onPlay,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        ) {
+            Text("Play", style = MaterialTheme.typography.titleLarge)
+        }
         // The diagnostic log lives in the app's external files dir; showing
         // the path here means it can always be found and sent (issue #10).
+        // Kept as small print at the bottom of the screen.
         val logPath = com.makoallc.whereonearth.log.AppLogger.filePath
         if (logPath != null) {
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(24.dp))
             Text(
                 "Log file: $logPath",
                 style = MaterialTheme.typography.bodySmall,
+                color = com.makoallc.whereonearth.ui.theme.WoeTextDim,
             )
         }
     }
