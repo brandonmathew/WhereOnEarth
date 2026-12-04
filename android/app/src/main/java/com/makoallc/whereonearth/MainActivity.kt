@@ -46,62 +46,24 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        // DIAG (issue #12): heartbeat proves whether the main thread stays
-        // responsive after onCreate. If this line is missing from the log,
-        // the main thread is blocked before the delay elapses.
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            com.makoallc.whereonearth.log.AppLogger.i("Diag", "heartbeat: main thread alive 3s after onCreate")
-        }, 3_000)
-
-        com.makoallc.whereonearth.log.AppLogger.i("Diag", "calling setContent")
         setContent {
-            com.makoallc.whereonearth.log.AppLogger.i("Diag", "content lambda invoked")
             MaterialTheme {
-                // DIAG bisection (issue #12): separate "MaterialTheme never
-                // called its content" from "viewModel() never returned".
-                com.makoallc.whereonearth.log.AppLogger.i("Diag", "inside MaterialTheme content")
-                com.makoallc.whereonearth.log.AppLogger.i("Diag", "calling viewModel()")
+                // NOTE (issue #12): viewModel() is called explicitly here,
+                // NOT as a default parameter of WhereOnEarthApp. With the
+                // default-parameter form the app grey-screened on device:
+                // composition entered this lambda but the root composable's
+                // body and the ViewModel were never created — silently, no
+                // crash. The explicit call is device-verified working; the
+                // internal mechanism was not isolated further. Keep it.
                 val vm = viewModel<GameViewModel>()
-                com.makoallc.whereonearth.log.AppLogger.i("Diag", "viewModel() returned")
                 WhereOnEarthApp(vm)
             }
-            com.makoallc.whereonearth.log.AppLogger.i("Diag", "content lambda finished")
         }
-        com.makoallc.whereonearth.log.AppLogger.i("Diag", "setContent returned")
-    }
-
-    override fun onStart() {
-        super.onStart()
-        com.makoallc.whereonearth.log.AppLogger.i("Diag", "MainActivity onStart")
-    }
-
-    override fun onResume() {
-        super.onResume()
-        com.makoallc.whereonearth.log.AppLogger.i("Diag", "MainActivity onResume")
-    }
-
-    override fun onPause() {
-        com.makoallc.whereonearth.log.AppLogger.i("Diag", "MainActivity onPause")
-        super.onPause()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        com.makoallc.whereonearth.log.AppLogger.i("Diag", "window focus changed: $hasFocus")
     }
 }
 
 @Composable
 private fun WhereOnEarthApp(gameViewModel: GameViewModel) {
-    // DIAG (issue #12): first line of the root composable's body, plain —
-    // if this line is absent while "viewModel() returned" is present, the
-    // stall is between the call and the body.
-    com.makoallc.whereonearth.log.AppLogger.i("Diag", "WhereOnEarthApp body entered")
-    val diagLogged = androidx.compose.runtime.remember { booleanArrayOf(false) }
-    if (!diagLogged[0]) {
-        diagLogged[0] = true
-        com.makoallc.whereonearth.log.AppLogger.i("Diag", "WhereOnEarthApp body composing (first time)")
-    }
     val state by gameViewModel.state.collectAsState()
     androidx.compose.runtime.LaunchedEffect(state) {
         com.makoallc.whereonearth.log.AppLogger.i("Main", "ui state: ${state.javaClass.simpleName}")
@@ -142,13 +104,6 @@ private fun WhereOnEarthApp(gameViewModel: GameViewModel) {
 
 @Composable
 private fun HomeScreen(onPlay: () -> Unit) {
-    // DIAG (issue #12): proves the home screen itself composed.
-    com.makoallc.whereonearth.log.AppLogger.i("Diag", "HomeScreen body entered")
-    val diagLogged = androidx.compose.runtime.remember { booleanArrayOf(false) }
-    if (!diagLogged[0]) {
-        diagLogged[0] = true
-        com.makoallc.whereonearth.log.AppLogger.i("Diag", "HomeScreen body composing (first time)")
-    }
     Column(
         modifier = Modifier
             .fillMaxSize()
