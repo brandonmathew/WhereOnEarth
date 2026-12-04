@@ -3,12 +3,16 @@ package com.makoallc.whereonearth
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +44,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         com.makoallc.whereonearth.log.AppLogger.i("Main", "MainActivity onCreate")
 
+        // Issue #18: draw edge-to-edge and hide the navigation bar (it
+        // overlaps the guess button otherwise). The bar is transient —
+        // a swipe from the edge brings it back briefly — and screens pad
+        // for the system-bar insets so nothing sits under either bar.
+        enableEdgeToEdge()
+        hideNavigationBar()
+
         val pendingCrash = CrashHandler.hasPendingCrash(this)
         com.makoallc.whereonearth.log.AppLogger.i("Main", "pending crash from previous run: $pendingCrash")
         if (pendingCrash) {
@@ -66,6 +77,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // The transient navigation bar can stick around after dialogs or
+        // focus changes; re-hide it whenever the window regains focus.
+        if (hasFocus) hideNavigationBar()
+    }
+
+    private fun hideNavigationBar() {
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
     }
 }
 
@@ -114,6 +139,7 @@ private fun HomeScreen(onPlay: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.systemBars)
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,

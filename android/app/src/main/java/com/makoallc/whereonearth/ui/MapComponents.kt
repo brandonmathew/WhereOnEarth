@@ -69,6 +69,7 @@ private fun rememberMapsLifecycle(view: android.view.View, onCreateView: (Bundle
 fun PanoramaView(
     target: LatLng,
     modifier: Modifier = Modifier,
+    returnSignal: Int = 0,
 ) {
     val context = LocalContext.current
     val view = remember {
@@ -85,15 +86,42 @@ fun PanoramaView(
     // a pin), and re-snapping then would yank the panorama back to the
     // round's start and wipe the player's exploration.
     var positionedFor by remember { mutableStateOf<LatLng?>(null) }
+    var panoramaRef by remember {
+        mutableStateOf<com.google.android.gms.maps.StreetViewPanorama?>(null)
+    }
+    var handledReturnSignal by remember { mutableStateOf(0) }
     AndroidView(
         factory = { view },
         modifier = modifier,
         update = { panoramaView ->
+            // Return-to-start (issue #18): the playing screen's button bumps
+            // returnSignal; reposition to the round's start panorama.
+            if (returnSignal != handledReturnSignal) {
+                handledReturnSignal = returnSignal
+                panoramaRef?.let { panorama ->
+                    AppLogger.i(TAG, "panorama: return to start requested")
+                    panorama.setPosition(target, SNAP_RADIUS_METERS)
+                }
+            }
             if (positionedFor != target) {
                 positionedFor = target
                 AppLogger.i(TAG, "panorama: requesting position $target (radius $SNAP_RADIUS_METERS m)")
                 panoramaView.getStreetViewPanoramaAsync { panorama ->
+                    panoramaRef = panorama
                     AppLogger.i(TAG, "panorama: ready callback fired")
+                    // Issue #18: Brandon reported no panning/moving. The
+                    // flags were never set before, so their state was an
+                    // assumption — set them explicitly ON and log the
+                    // actual values the panorama reports back.
+                    panorama.isPanningGesturesEnabled = true
+                    panorama.isZoomGesturesEnabled = true
+                    panorama.isUserNavigationEnabled = true
+                    AppLogger.i(
+                        TAG,
+                        "panorama gestures: pan=${panorama.isPanningGesturesEnabled} " +
+                            "zoom=${panorama.isZoomGesturesEnabled} " +
+                            "navigation=${panorama.isUserNavigationEnabled}",
+                    )
                     panorama.setOnStreetViewPanoramaChangeListener { location ->
                         if (location != null) {
                             AppLogger.i(
